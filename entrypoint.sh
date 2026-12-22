@@ -2,23 +2,35 @@
 set -e
 
 # Portable stat wrappers: support both GNU (stat -c) and BSD/Alpine (stat -f).
+# -L follows symlinks, so mounted certs that are links (e.g. Kubernetes secrets)
+# are judged by the mode and owner of the real file.
 get_file_perms() {
     _path=$1
     if stat -c '%a' /dev/null >/dev/null 2>&1; then
-        stat -c '%a' "$_path"
+        stat -L -c '%a' "$_path"
     else
         # BSD / busybox style
-        stat -f '%Lp' "$_path"
+        stat -L -f '%Lp' "$_path"
     fi
 }
 
 get_file_owner() {
     _path=$1
     if stat -c '%U' /dev/null >/dev/null 2>&1; then
-        stat -c '%U' "$_path"
+        stat -L -c '%U' "$_path"
     else
         # BSD / busybox style
-        stat -f '%Su' "$_path"
+        stat -L -f '%Su' "$_path"
+    fi
+}
+
+get_file_uid() {
+    _path=$1
+    if stat -c '%u' /dev/null >/dev/null 2>&1; then
+        stat -L -c '%u' "$_path"
+    else
+        # BSD / busybox style
+        stat -L -f '%u' "$_path"
     fi
 }
 
@@ -78,32 +90,38 @@ if [ "$KEY_EXISTS" -eq 1 ] && [ "$CERT_EXISTS" -eq 1 ]; then
                 exit 1
             fi
         fi
+        # If the paths are symlinks, chown the links as well: this directory is
+        # sticky and world-writable, where the kernel (fs.protected_symlinks)
+        # stops postgres from following links owned by another user.
+        chown -h postgres:postgres "$KEY_FILE" "$CERT_FILE" 2>/dev/null || true
     else
         # Non-root start: we cannot chown, so enforce that the current user owns
         # and can read the key/cert before handing off to docker-entrypoint.sh.
-        CUR_USER=$(id -un)
-        KEY_OWNER=$(get_file_owner "$KEY_FILE")
-        CERT_OWNER=$(get_file_owner "$CERT_FILE")
+        # Compare numeric UIDs: with an arbitrary `--user` there is no passwd entry,
+        # so name lookups such as `id -un` fail.
+        CUR_USER=$(id -u)
+        KEY_OWNER=$(get_file_uid "$KEY_FILE")
+        CERT_OWNER=$(get_file_uid "$CERT_FILE")
         FAIL=0
         if [ "$KEY_OWNER" != "$CUR_USER" ]; then
-            echo "ERROR: $KEY_FILE is not owned by $CUR_USER (current user)." >&2
-            echo "       $KEY_FILE owner: $KEY_OWNER — ensure it is owned by $CUR_USER or start the container as root so it can be chowned to postgres." >&2
+            echo "ERROR: $KEY_FILE is not owned by UID $CUR_USER (current user)." >&2
+            echo "       $KEY_FILE owner: $KEY_OWNER — ensure it is owned by UID $CUR_USER or start the container as root so it can be chowned to postgres." >&2
             FAIL=1
         fi
         # Only enforce ownership on the cert when it isn't world-readable.
         if [ "$CERT_PERMS" != "644" ] && [ "$CERT_OWNER" != "$CUR_USER" ]; then
-            echo "ERROR: $CERT_FILE has mode $CERT_PERMS and is not owned by $CUR_USER (current user)." >&2
-            echo "       $CERT_FILE owner: $CERT_OWNER — ensure it is owned by $CUR_USER or use mode 644." >&2
+            echo "ERROR: $CERT_FILE has mode $CERT_PERMS and is not owned by UID $CUR_USER (current user)." >&2
+            echo "       $CERT_FILE owner: $CERT_OWNER — ensure it is owned by UID $CUR_USER or use mode 644." >&2
             FAIL=1
         fi
         # Regardless of ownership, verify the current user can actually read the files.
         if [ ! -r "$KEY_FILE" ]; then
-            echo "ERROR: $KEY_FILE is not readable by $CUR_USER." >&2
+            echo "ERROR: $KEY_FILE is not readable by UID $CUR_USER." >&2
             echo "       Adjust ownership/permissions so the current user can read the private key." >&2
             FAIL=1
         fi
         if [ ! -r "$CERT_FILE" ]; then
-            echo "ERROR: $CERT_FILE is not readable by $CUR_USER." >&2
+            echo "ERROR: $CERT_FILE is not readable by UID $CUR_USER." >&2
             echo "       Adjust ownership/permissions so the current user can read the certificate." >&2
             FAIL=1
         fi
@@ -136,7 +154,7 @@ elif [ "$KEY_EXISTS" -eq 0 ] && [ "$CERT_EXISTS" -eq 0 ]; then
 default_bits       = 4096
 prompt             = no
 default_md         = sha256
-req_extensions     = v3_req
+x509_extensions    = v3_req
 distinguished_name = req_distinguished_name
 
 [ req_distinguished_name ]
@@ -176,6 +194,23 @@ else
     echo "ERROR: TLS certificate mismatch — $PRESENT is present but $MISSING is missing." >&2
     echo "       Mount both files or neither. Refusing to overwrite existing material." >&2
     exit 1
+fi
+
+# Enable TLS here rather than in CMD, so that passing custom server arguments
+# (which replaces CMD) cannot silently turn it off. The defaults go first, so an
+# explicit "-c ssl..." from the caller still wins.
+if [ "$#" -eq 0 ] || [ "${1#-}" != "$1" ]; then
+    set -- postgres "$@"
+fi
+if [ "$1" = "postgres" ]; then
+    case "${2:-}" in
+        # postgres only accepts these as its first argument; leave them alone.
+        --help|-\?|--version|-V|--single|--boot|--check|--describe-config) ;;
+        *)
+            shift
+            set -- postgres -c ssl=on -c "ssl_cert_file=$CERT_FILE" -c "ssl_key_file=$KEY_FILE" "$@"
+            ;;
+    esac
 fi
 
 exec docker-entrypoint.sh "$@"
