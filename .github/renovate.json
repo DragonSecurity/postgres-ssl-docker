@@ -1,4 +1,20 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>DragonSecurity/renovate-presets"]
+  "extends": ["github>DragonSecurity/renovate-presets"],
+  "packageRules": [
+    {
+      "description": "A new Postgres base image must produce a release. The preset commits everything as chore, which release-please ignores, so use fix here. Kept out of the shared Docker group so the title says what moved.",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["postgres"],
+      "semanticCommitType": "fix",
+      "groupName": "PostgreSQL"
+    },
+    {
+      "description": "A new Postgres major cannot read the old data directory, so it is a breaking release of this image.",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "commitMessagePrefix": "feat(deps)!:"
+    }
+  ]
 }

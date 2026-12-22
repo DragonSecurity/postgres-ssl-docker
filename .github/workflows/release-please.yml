@@ -1,0 +1,40 @@
+name: Release Please
+
+# Keeps a "chore(release): X.Y.Z" pull request open from the feat/fix commit
+# titles on main. Merging it tags the release, and the tag starts
+# docker-publish.yml, which builds, pushes and signs the image.
+#
+# X.Y.Z is our own version. The Postgres version comes from the Dockerfile, and
+# the image tag carries both: 18.7-dragonsecurity-1.0.0.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      # The org CI app, not GITHUB_TOKEN: pull requests and tags made with
+      # GITHUB_TOKEN start no workflows, so the image would never be published.
+      # No owner/repositories input: the token is scoped to this repository only.
+      - name: Mint a repository-scoped token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          app-id: ${{ vars.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+      - name: Release PR, or release once it is merged
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
