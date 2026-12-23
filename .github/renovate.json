@@ -10,11 +10,11 @@
       "groupName": "PostgreSQL"
     },
     {
-      "description": "A new Postgres major cannot read the old data directory, so it is a breaking release of this image.",
+      "description": "Each <major>/Dockerfile stays on its own Postgres major. A new major is added as a new directory and a build matrix entry, not by bumping an existing one.",
       "matchManagers": ["dockerfile"],
       "matchPackageNames": ["postgres"],
       "matchUpdateTypes": ["major"],
-      "commitMessagePrefix": "feat(deps)!:"
+      "enabled": false
     }
   ]
 }

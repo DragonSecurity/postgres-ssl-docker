@@ -1,7 +1,7 @@
 # postgres-ssl-docker
 
-The official [PostgreSQL 18 image](https://hub.docker.com/_/postgres) with TLS
-turned on by default. Images are published to GHCR and signed with
+The official [PostgreSQL image](https://hub.docker.com/_/postgres), versions 18
+and 19, with TLS turned on by default. Images are published to GHCR and signed with
 [cosign](https://github.com/sigstore/cosign).
 
 ```text
@@ -12,18 +12,22 @@ The image is built for `linux/amd64`.
 
 ## Tags
 
-Release tags carry the Postgres version and our own version:
+Release tags carry the Postgres version and our own version. For example, on
+Postgres 18:
 
 | Tag | Moves? | Use |
 |---|---|---|
 | `18.7-dragonsecurity-1.0.0` | No | Pin an exact build |
 | `18.7-dragonsecurity` | Yes | Newest build on Postgres 18.7 |
 | `18-dragonsecurity` | Yes | Newest build on Postgres 18 |
-| `v1.0.0` | No | The matching git tag |
 
-Avoid `latest` and `main` for a real database: they can move to a new Postgres
-major version, which will not start on an existing data directory until it has
-been upgraded with `pg_upgrade`.
+Postgres 19 has the same tags, starting with `19`, from version 1.1.0 of this
+image.
+
+`latest`, `main` and `vX.Y.Z` are Postgres 18 for now. Avoid them for a real
+database: they can move to a new Postgres major version, which will not start on
+an existing data directory until it has been upgraded with `pg_upgrade`. The same
+applies to switching from an `18` tag to a `19` tag yourself.
 
 ## Quick start
 

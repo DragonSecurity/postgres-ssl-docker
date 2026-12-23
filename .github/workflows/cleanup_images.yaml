@@ -15,7 +15,7 @@ jobs:
         uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           package: postgres-ssl-docker
-          exclude-tags: latest,main,v*,*-dragonsecurity*
+          exclude-tags: latest,main,main-*,v*,*-dragonsecurity*
           keep-n-tagged: 5
           delete-untagged: true
           delete-partial-images: true
