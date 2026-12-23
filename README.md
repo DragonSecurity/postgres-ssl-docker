@@ -10,6 +10,21 @@ ghcr.io/dragonsecurity/postgres-ssl-docker
 
 The image is built for `linux/amd64`.
 
+## Tags
+
+Release tags carry the Postgres version and our own version:
+
+| Tag | Moves? | Use |
+|---|---|---|
+| `18.7-dragonsecurity-1.0.0` | No | Pin an exact build |
+| `18.7-dragonsecurity` | Yes | Newest build on Postgres 18.7 |
+| `18-dragonsecurity` | Yes | Newest build on Postgres 18 |
+| `v1.0.0` | No | The matching git tag |
+
+Avoid `latest` and `main` for a real database: they can move to a new Postgres
+major version, which will not start on an existing data directory until it has
+been upgraded with `pg_upgrade`.
+
 ## Quick start
 
 ```sh
@@ -17,7 +32,7 @@ docker run -d --name postgres \
   -e POSTGRES_PASSWORD=change-me \
   -v pgdata:/var/lib/postgresql \
   -p 5432:5432 \
-  ghcr.io/dragonsecurity/postgres-ssl-docker:main
+  ghcr.io/dragonsecurity/postgres-ssl-docker:18-dragonsecurity
 ```
 
 Connect over TLS:
@@ -68,7 +83,7 @@ docker run -d --name postgres \
   -v "$PWD/server.key:/var/lib/postgresql/server.key:ro" \
   -v "$PWD/server.crt:/var/lib/postgresql/server.crt:ro" \
   -p 5432:5432 \
-  ghcr.io/dragonsecurity/postgres-ssl-docker:main
+  ghcr.io/dragonsecurity/postgres-ssl-docker:18-dragonsecurity
 ```
 
 With a read-only mount the container cannot fix ownership, so the key must
@@ -84,7 +99,7 @@ Pass server settings as arguments. TLS stays on:
 
 ```sh
 docker run -d -e POSTGRES_PASSWORD=change-me \
-  ghcr.io/dragonsecurity/postgres-ssl-docker:main -c max_connections=200
+  ghcr.io/dragonsecurity/postgres-ssl-docker:18-dragonsecurity -c max_connections=200
 ```
 
 To turn TLS off, pass `-c ssl=off`.
@@ -97,7 +112,7 @@ so there is no public key to download. [Install cosign](https://docs.sigstore.de
 then run:
 
 ```sh
-cosign verify ghcr.io/dragonsecurity/postgres-ssl-docker:main \
+cosign verify ghcr.io/dragonsecurity/postgres-ssl-docker:18-dragonsecurity \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/DragonSecurity/postgres-ssl-docker/\.github/workflows/docker-publish\.yml@refs/(heads/main|tags/v.+)$'
 ```
