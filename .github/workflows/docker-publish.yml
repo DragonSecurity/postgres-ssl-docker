@@ -24,8 +24,22 @@ env:
 
 jobs:
   build:
-
+    name: build (${{ matrix.postgres }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # One entry per Postgres major, each with its own <major>/Dockerfile.
+        # The default one also gets latest, main, nightly and vX.Y.Z; the others
+        # get main-<major> and nightly-<major>. Changing the default moves
+        # existing users to a new major, so release it as a breaking change.
+        include:
+          - postgres: "18"
+            default: true
+            suffix: ""
+          - postgres: "19"
+            default: false
+            suffix: "-19"
     permissions:
       contents: read
       packages: write
@@ -63,14 +77,15 @@ jobs:
 
       - name: Read the Postgres version from the Dockerfile
         id: postgres
+        env:
+          MAJOR: ${{ matrix.postgres }}
         run: |
-          version=$(sed -nE 's/^FROM postgres:([0-9]+\.[0-9]+)@.*/\1/p' Dockerfile)
-          if [ -z "$version" ]; then
-            echo "::error::Dockerfile must use postgres:MAJOR.MINOR@sha256:..."
+          version=$(sed -nE 's/^FROM postgres:([0-9]+\.[0-9]+)@.*/\1/p' "$MAJOR/Dockerfile")
+          if [ "${version%%.*}" != "$MAJOR" ]; then
+            echo "::error::$MAJOR/Dockerfile must use postgres:$MAJOR.MINOR@sha256:..., found '$version'"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "major=${version%%.*}" >> "$GITHUB_OUTPUT"
 
       # Extract metadata (tags, labels) for Docker
       # https://github.com/docker/metadata-action
@@ -79,19 +94,22 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # A release, v1.0.0 on Postgres 18.7, is published as:
-          #   18.7-dragonsecurity-1.0.0  this exact build
+          flavor: |
+            latest=${{ matrix.default && 'auto' || 'false' }}
+          # Release v1.1.0 publishes, for each Postgres version (18.7 here):
+          #   18.7-dragonsecurity-1.1.0  this exact build
           #   18.7-dragonsecurity        newest build on 18.7
           #   18-dragonsecurity          newest build on 18
-          #   v1.0.0                     the git tag, which our Renovate preset reads
+          # and, for the default version only, latest and v1.1.0, the git tag,
+          # which our Renovate preset reads.
           tags: |
-            type=schedule
-            type=ref,event=branch
-            type=ref,event=pr
-            type=ref,event=tag
+            type=schedule,suffix=${{ matrix.suffix }}
+            type=ref,event=branch,suffix=${{ matrix.suffix }}
+            type=ref,event=pr,suffix=${{ matrix.suffix }}
+            type=ref,event=tag,enable=${{ matrix.default }}
             type=semver,pattern={{version}},prefix=${{ steps.postgres.outputs.version }}-dragonsecurity-
             type=raw,value=${{ steps.postgres.outputs.version }}-dragonsecurity,enable=${{ github.ref_type == 'tag' }}
-            type=raw,value=${{ steps.postgres.outputs.major }}-dragonsecurity,enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=${{ matrix.postgres }}-dragonsecurity,enable=${{ github.ref_type == 'tag' }}
 
       # Build and push Docker image with Buildx (don't push on PR)
       # https://github.com/docker/build-push-action
@@ -100,11 +118,12 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          file: ${{ matrix.postgres }}/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=postgres-${{ matrix.postgres }}
+          cache-to: type=gha,mode=max,scope=postgres-${{ matrix.postgres }}
 
       # Sign the resulting Docker image digest except on PRs.
       # This will only write to the public Rekor transparency log when the Docker

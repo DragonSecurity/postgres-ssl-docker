@@ -4,8 +4,9 @@ name: Release Please
 # titles on main. Merging it tags the release, and the tag starts
 # docker-publish.yml, which builds, pushes and signs the image.
 #
-# X.Y.Z is our own version. The Postgres version comes from the Dockerfile, and
-# the image tag carries both: 18.7-dragonsecurity-1.0.0.
+# X.Y.Z is our own version, shared by every Postgres version we build. The
+# Postgres version comes from each <major>/Dockerfile, and the image tag carries
+# both: 18.7-dragonsecurity-1.0.0.
 on:
   push:
     branches: [main]
