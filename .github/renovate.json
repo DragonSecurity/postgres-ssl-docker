@@ -1,6 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>DragonSecurity/renovate-presets"],
+  "platformAutomerge": false,
   "packageRules": [
     {
       "description": "A new Postgres base image must produce a release. The preset commits everything as chore, which release-please ignores, so use fix here. Kept out of the shared Docker group so the title says what moved.",

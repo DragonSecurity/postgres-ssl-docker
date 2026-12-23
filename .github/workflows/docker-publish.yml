@@ -111,6 +111,21 @@ jobs:
             type=raw,value=${{ steps.postgres.outputs.version }}-dragonsecurity,enable=${{ github.ref_type == 'tag' }}
             type=raw,value=${{ matrix.postgres }}-dragonsecurity,enable=${{ github.ref_type == 'tag' }}
 
+      # Build into the local Docker first and test it, so that a broken image is
+      # never pushed. The push below reuses these layers.
+      - name: Build the image for testing
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.postgres }}/Dockerfile
+          load: true
+          tags: smoke:${{ matrix.postgres }}
+          cache-from: type=gha,scope=postgres-${{ matrix.postgres }}
+
+      - name: Smoke test
+        timeout-minutes: 5
+        run: tests/smoke.sh "smoke:${{ matrix.postgres }}"
+
       # Build and push Docker image with Buildx (don't push on PR)
       # https://github.com/docker/build-push-action
       - name: Build and push Docker image
