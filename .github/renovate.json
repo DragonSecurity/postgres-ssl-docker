@@ -1,21 +1,4 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>DragonSecurity/renovate-presets"],
-  "platformAutomerge": false,
-  "packageRules": [
-    {
-      "description": "A new Postgres base image must produce a release. The preset commits everything as chore, which release-please ignores, so use fix here. Kept out of the shared Docker group so the title says what moved.",
-      "matchManagers": ["dockerfile"],
-      "matchPackageNames": ["postgres"],
-      "semanticCommitType": "fix",
-      "groupName": "PostgreSQL"
-    },
-    {
-      "description": "Each <major>/Dockerfile stays on its own Postgres major. A new major is added as a new directory and a build matrix entry, not by bumping an existing one.",
-      "matchManagers": ["dockerfile"],
-      "matchPackageNames": ["postgres"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
-    }
-  ]
+  "extends": ["github>DragonSecurity/renovate-presets"]
 }
